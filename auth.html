@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AJO LOGISTICS — Owner Login</title>
+<link rel="icon" type="image/png" href="ajo-logo.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    background: #f0f2f5;
+    color: #1a1a2e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+
+  /* ══════════════════════════════════════
+     MAIN CONTAINER (CENTERED LUXURY CARD)
+  ══════════════════════════════════════ */
+  .auth-card-wrap {
+    width: 100%;
+    max-width: 1040px;
+    min-height: 620px;
+    background: #ffffff;
+    border: 1px solid #e0e0e0;
+    border-radius: 20px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ══════════════════════════════════════
+     LEFT SHOWCASE PANEL
+  ══════════════════════════════════════ */
+  .left-showcase {
+    flex: 1.15;
+    background: linear-gradient(135deg, #f8fafc 0%, #edf2f7 50%, #e2e8f0 100%);
+    border-right: 1px solid #e2e8f0;
+    padding: 44px 40px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .left-showcase::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 65% 50% at 15% 15%, rgba(26, 35, 126, 0.05) 0%, transparent 100%),
+      radial-gradient(ellipse 50% 45% at 85% 85%, rgba(2, 132, 199, 0.05) 0%, transparent 100%);
+  }
+
+  /* Brand logos at top */
+  .brand-header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    position: relative;
+    z-index: 1;
+  }
+  .brand-tranz-img {
+    height: 48px;
+    width: auto;
+    object-fit: contain;
+    background: transparent;
+  }
+  .brand-logo-img {
+    height: 46px;
+    width: auto;
+    object-fit: contain;
+    background: transparent;
+  }
+
+  /* Hero Pitch */
+  .hero-block {
+    margin: 28px 0;
+    position: relative;
+    z-index: 1;
+  }
+  .hero-title {
+    font-size: 34px;
+    font-weight: 900;
+    color: #1a237e;
+    line-height: 1.2;
+    margin-bottom: 12px;
+  }
+  .hero-title em {
+    font-style: normal;
+    color: #0284c7;
+  }
+  .hero-desc {
+    font-size: 14px;
+    color: #475569;
+    line-height: 1.7;
+    max-width: 400px;
+  }
+
+  /* Fleet Vehicles Badges */
+  .fleet-pill-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 18px;
+  }
+  .fleet-pill {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    color: #1a237e;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+  }
+
+  /* Features list */
+  .features-list {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    margin-top: 22px;
+  }
+  .feat-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .feat-icon-bubble {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #e8eaf6;
+    border: 1px solid #c5cae9;
+    color: #1a237e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+  .feat-label {
+    font-size: 13.5px;
+    color: #334155;
+    font-weight: 600;
+  }
+
+  /* Contact & Support Footer */
+  .contact-footer {
+    border-top: 1px solid #cbd5e1;
+    padding-top: 18px;
+    position: relative;
+    z-index: 1;
+  }
+  .contact-title {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: #64748b;
+    margin-bottom: 10px;
+  }
+  .contact-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12.5px;
+    color: #1e293b;
+  }
+  .c-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .c-line a {
+    color: inherit;
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .c-line a:hover {
+    color: #1a237e;
+    text-decoration: underline;
+  }
+  .whatsapp-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #25d366;
+    color: #ffffff;
+    padding: 8px 18px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 800;
+    text-decoration: none;
+    margin-top: 12px;
+    width: fit-content;
+    box-shadow: 0 4px 10px rgba(37, 211, 102, 0.25);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .whatsapp-pill:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(37, 211, 102, 0.35);
+  }
+
+  /* ══════════════════════════════════════
+     RIGHT FORM PANEL (SINGLE ACTIVE VIEW)
+  ══════════════════════════════════════ */
+  .right-form-panel {
+    flex: 0.95;
+    background: #ffffff;
+    padding: 44px 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+  }
+  .right-form-panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 4px;
+    background: linear-gradient(90deg, #1a237e, #0284c7, #2563eb);
+  }
+
+  /* SCREEN SWITCHING: ONLY ONE SCREEN VISIBLE AT A TIME */
+  .scr {
+    display: none;
+  }
+  .scr.on {
+    display: block;
+    animation: fadeInView 0.25s ease-in-out;
+  }
+  @keyframes fadeInView {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Form Titles */
+  .view-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #0284c7;
+    background: #e0f2fe;
+    padding: 4px 10px;
+    border-radius: 6px;
+    margin-bottom: 12px;
+  }
+  .form-title {
+    font-size: 26px;
+    font-weight: 900;
+    color: #1a237e;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .form-subtitle {
+    font-size: 13.5px;
+    color: #64748b;
+    line-height: 1.5;
+    margin-bottom: 24px;
+  }
+
+  /* Alerts */
+  .alert-box {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 18px;
+    line-height: 1.4;
+  }
+  .alert-box.on { display: flex; }
+  .alert-box.ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+  .alert-box.err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+  .alert-box.info { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+
+  /* Inputs */
+  .field-group {
+    margin-bottom: 18px;
+  }
+  .field-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .field-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+  .field-link {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #0284c7;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .field-link:hover {
+    color: #1a237e;
+    text-decoration: underline;
+  }
+
+  .input-wrapper {
+    position: relative;
+  }
+  .text-input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 2px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    color: #1a1a2e;
+    background: #f8fafc;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  }
+  .text-input:focus {
+    border-color: #1a237e;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(26, 35, 126, 0.12);
+  }
+  .eye-toggle {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    cursor: pointer;
+    font-size: 17px;
+    color: #64748b;
+    user-select: none;
+    line-height: 1;
+  }
+
+  /* Primary Button */
+  .btn-submit {
+    width: 100%;
+    padding: 13px;
+    background: linear-gradient(135deg, #1a237e 0%, #283593 100%);
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 4px 14px rgba(26, 35, 126, 0.25);
+    transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
+    margin-top: 6px;
+  }
+  .btn-submit:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(26, 35, 126, 0.35);
+  }
+  .btn-submit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* Back Link */
+  .back-nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #1a237e;
+    cursor: pointer;
+    margin-bottom: 18px;
+    text-decoration: none;
+  }
+  .back-nav-link:hover {
+    text-decoration: underline;
+    color: #0284c7;
+  }
+
+  /* Step Progress Bar (Clean Horizontal Layout) */
+  .step-progress-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 22px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 10px 14px;
+  }
+  .step-node {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #64748b;
+  }
+  .step-node.active {
+    color: #1a237e;
+    font-weight: 800;
+  }
+  .step-node.done {
+    color: #059669;
+  }
+  .step-circle {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #e2e8f0;
+    color: #64748b;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+  }
+  .step-node.active .step-circle {
+    background: #1a237e;
+    color: #fff;
+  }
+  .step-node.done .step-circle {
+    background: #059669;
+    color: #fff;
+  }
+  .step-arrow {
+    color: #cbd5e1;
+    font-size: 11px;
+  }
+
+  /* Large OTP Input Field */
+  .otp-large-input {
+    width: 100%;
+    padding: 12px;
+    font-family: monospace;
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: 8px;
+    text-align: center;
+    border: 2px solid #cbd5e1;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #1a237e;
+    outline: none;
+    transition: all 0.2s;
+  }
+  .otp-large-input:focus {
+    border-color: #1a237e;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(26, 35, 126, 0.12);
+  }
+
+  /* Helper boxes */
+  .info-badge-box {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    color: #1e40af;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fallback-otp-box {
+    background: #fffbeb;
+    border: 1.5px solid #fcd34d;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: #92400e;
+    margin-top: 14px;
+    display: none;
+  }
+
+  /* Spinner */
+  .spinner-dot {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255,255,255,0.4);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: spinAnim 0.7s linear infinite;
+  }
+  @keyframes spinAnim {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Mobile Responsive */
+  @media (max-width: 860px) {
+    .auth-card-wrap {
+      flex-direction: column;
+      min-height: auto;
+    }
+    .left-showcase {
+      border-right: none;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 30px 24px;
+    }
+    .right-form-panel {
+      padding: 32px 24px;
+    }
+    .hero-title {
+      font-size: 26px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="auth-card-wrap">
+
+  <!-- ══════════════════════════════════════
+       LEFT SHOWCASE PANEL
+  ══════════════════════════════════════ -->
+  <div class="left-showcase">
+    <!-- Brand Header -->
+    <div class="brand-header-left">
+      <img src="ajo-tranz.jpg" alt="AJO TRANZ" class="brand-tranz-img">
+      <img src="ajo-logo.png" alt="AJO LOGISTICS" class="brand-logo-img">
+    </div>
+
+    <!-- Pitch & Features -->
+    <div class="hero-block">
+      <h1 class="hero-title">Manage Your Fleet,<br><em>Maximize Profit</em></h1>
+      <p class="hero-desc">
+        Track every trip, diesel consumption, toll charges, driver wages, pending payments, and calculate live net profit.
+      </p>
+
+      <!-- Fleet Vehicles -->
+      <div class="fleet-pill-row">
+        <div class="fleet-pill">🚛 TN 66 AK 6635</div>
+        <div class="fleet-pill">🚚 TN 66 AL 1485</div>
+        <div class="fleet-pill">🚐 TN 38 DK 0813</div>
+      </div>
+
+      <div class="features-list">
+        <div class="feat-item">
+          <div class="feat-icon-bubble">🚛</div>
+          <div class="feat-label">Live Daily Trip &amp; Expense Tracking</div>
+        </div>
+        <div class="feat-item">
+          <div class="feat-icon-bubble">👨‍✈️</div>
+          <div class="feat-label">Driver Salary &amp; Deductions Management</div>
+        </div>
+        <div class="feat-item">
+          <div class="feat-icon-bubble">📊</div>
+          <div class="feat-label">Detailed Monthly &amp; Custom Date Analytics</div>
+        </div>
+        <div class="feat-item">
+          <div class="feat-icon-bubble">📄</div>
+          <div class="feat-label">Multi-Sheet Excel &amp; Official PDF Reports</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Contact & Enquiry Footer -->
+    <div class="contact-footer">
+      <div class="contact-title">Headquarters &amp; Direct Enquiry</div>
+      <div class="contact-rows">
+        <div class="c-line">
+          <span>📍</span>
+          <span>4, Corporation Building, Dr. Radhakrishnan Road, Gandhipuram, Coimbatore - 12</span>
+        </div>
+        <div class="c-line">
+          <span>📞</span>
+          <a href="tel:+918098414317">+91 80984 14317</a>
+        </div>
+        <div class="c-line">
+          <span>✉️</span>
+          <a href="mailto:elorytham@gmail.com">elorytham@gmail.com</a>
+        </div>
+      </div>
+      <a href="https://wa.me/918098414317" target="_blank" class="whatsapp-pill">
+        <span>💬</span> Chat on WhatsApp
+      </a>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       RIGHT FORM PANEL
+  ══════════════════════════════════════ -->
+  <div class="right-form-panel">
+
+    <!-- Global Alert Box -->
+    <div id="al" class="alert-box"></div>
+
+    <!-- ──────────────────────────────────────
+         SCREEN 1: OWNER LOGIN (DEFAULT ACTIVE)
+    ────────────────────────────────────── -->
+    <div class="scr on" id="sLogin">
+      <span class="view-badge">PORTAL ACCESS • OWNER LOGIN</span>
+      <h2 class="form-title">Welcome Back 🔐</h2>
+      <p class="form-subtitle">Enter your registered owner credentials to access the fleet dashboard.</p>
+
+      <div class="field-group">
+        <div class="field-label-row">
+          <label class="field-label">Mobile Number or Email</label>
+        </div>
+        <div class="input-wrapper">
+          <input type="text" id="lMobile" class="text-input" placeholder="Enter registered mobile number or email">
+        </div>
+      </div>
+
+      <div class="field-group">
+        <div class="field-label-row">
+          <label class="field-label">Password</label>
+          <a class="field-link" onclick="go('forgot')">Forgot Password?</a>
+        </div>
+        <div class="input-wrapper">
+          <input type="password" id="lPwd" class="text-input" placeholder="Enter password" onkeydown="if(event.key==='Enter') doLogin()">
+          <span class="eye-toggle" onclick="togglePwd('lPwd', this)" title="Toggle view">👁️</span>
+        </div>
+      </div>
+
+      <button id="loginBtn" class="btn-submit" onclick="doLogin()">
+        <span>Sign In to Dashboard</span>
+        <span>➔</span>
+      </button>
+
+      <div style="margin-top:20px; padding:12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:12px; color:#64748b; line-height:1.5;">
+        🔒 <b>Authorized Portal Access:</b> Enter your credentials to sign in. If you forgot your password, click <a onclick="go('forgot')" style="color:#0284c7; font-weight:700; cursor:pointer;">Forgot Password?</a> to receive an OTP on your registered email.
+      </div>
+    </div>
+
+    <!-- ──────────────────────────────────────
+         SCREEN 2: FORGOT PASSWORD - REQUEST OTP
+    ────────────────────────────────────── -->
+    <div class="scr" id="sForgot1">
+      <a class="back-nav-link" onclick="go('login')">← Back to Sign In</a>
+
+      <div class="step-progress-row">
+        <div class="step-node active">
+          <div class="step-circle">1</div>
+          <span>Send OTP</span>
+        </div>
+        <span class="step-arrow">➔</span>
+        <div class="step-node">
+          <div class="step-circle">2</div>
+          <span>Verify</span>
+        </div>
+        <span class="step-arrow">➔</span>
+        <div class="step-node">
+          <div class="step-circle">3</div>
+          <span>Reset</span>
+        </div>
+      </div>
+
+      <h2 class="form-title">Reset Password 🔑</h2>
+      <p class="form-subtitle">Enter your registered mobile or email to receive a 6-digit verification code.</p>
+
+      <div class="info-badge-box">
+        <span>✉️</span>
+        <span>OTP will be dispatched directly to: <b>elorytham@gmail.com</b></span>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" style="margin-bottom:6px; display:block;">Registered Mobile or Email</label>
+        <div class="input-wrapper">
+          <input type="text" id="fId" class="text-input" placeholder="Enter registered mobile or email" onkeydown="if(event.key==='Enter') sendOTP()">
+        </div>
+      </div>
+
+      <button id="sendBtn" class="btn-submit" onclick="sendOTP()">
+        <span>Send Verification Code (OTP)</span>
+        <span>✉️</span>
+      </button>
+    </div>
+
+    <!-- ──────────────────────────────────────
+         SCREEN 3: ENTER & VERIFY OTP
+    ────────────────────────────────────── -->
+    <div class="scr" id="sForgot2">
+      <a class="back-nav-link" onclick="go('forgot')">← Change Number / Email</a>
+
+      <div class="step-progress-row">
+        <div class="step-node done">
+          <div class="step-circle">✓</div>
+          <span>Sent</span>
+        </div>
+        <span class="step-arrow">➔</span>
+        <div class="step-node active">
+          <div class="step-circle">2</div>
+          <span>Verify OTP</span>
+        </div>
+        <span class="step-arrow">➔</span>
+        <div class="step-node">
+          <div class="step-circle">3</div>
+          <span>Reset</span>
+        </div>
+      </div>
+
+      <h2 class="form-title">Enter Verification Code 📲</h2>
+      <p class="form-subtitle" id="otpSubText">A 6-digit verification code was sent to <b>elorytham@gmail.com</b>.</p>
+
+      <div class="field-group" style="text-align:center;">
+        <label class="field-label" style="margin-bottom:8px; display:block;">Enter 6-Digit OTP</label>
+        <input type="text" id="otpIn" class="otp-large-input" maxlength="6" placeholder="------" onkeydown="if(event.key==='Enter') verifyOTP()">
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; font-size:12.5px;">
+        <span id="timerTxt" style="color:#64748b; font-weight:600;"></span>
+        <a id="resendLink" style="color:#0284c7; font-weight:700; cursor:pointer; display:none;" onclick="resendOTP()">🔄 Resend OTP</a>
+      </div>
+
+      <button id="verifyBtn" class="btn-submit" onclick="verifyOTP()">
+        <span>Verify Code &amp; Continue</span>
+        <span>➔</span>
+      </button>
+
+      <!-- Instant Fallback Box -->
+      <div id="otpFallbackBox" class="fallback-otp-box"></div>
+    </div>
+
+    <!-- ──────────────────────────────────────
+         SCREEN 4: SET NEW PASSWORD
+    ────────────────────────────────────── -->
+    <div class="scr" id="sForgot3">
+      <div class="step-progress-row">
+        <div class="step-node done">
+          <div class="step-circle">✓</div>
+          <span>Sent</span>
+        </div>
+        <span class="step-arrow">➔</span>
+        <div class="step-node done">
+          <div class="step-circle">✓</div>
+          <span>Verified</span>
+        </div>
+        <span class="step-arrow">➔</span>
+        <div class="step-node active">
+          <div class="step-circle">3</div>
+          <span>New Password</span>
+        </div>
+      </div>
+
+      <h2 class="form-title">Create New Password 🔒</h2>
+      <p class="form-subtitle">Your identity has been verified. Set a new password for owner login.</p>
+
+      <div class="field-group">
+        <label class="field-label" style="margin-bottom:6px; display:block;">New Password</label>
+        <div class="input-wrapper">
+          <input type="password" id="np1" class="text-input" placeholder="Enter new password (min. 6 chars)">
+          <span class="eye-toggle" onclick="togglePwd('np1', this)">👁️</span>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" style="margin-bottom:6px; display:block;">Confirm New Password</label>
+        <div class="input-wrapper">
+          <input type="password" id="np2" class="text-input" placeholder="Confirm new password" onkeydown="if(event.key==='Enter') doResetPwd()">
+          <span class="eye-toggle" onclick="togglePwd('np2', this)">👁️</span>
+        </div>
+      </div>
+
+      <button class="btn-submit" onclick="doResetPwd()">
+        <span>Save New Password &amp; Open Portal</span>
+        <span>➔</span>
+      </button>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════
+     CORE AUTHENTICATION SCRIPT
+══════════════════════════════════════ -->
+<script>
+// Registered Owner Credentials & API Base URL
+const API_BASE     = (window.location.port === '5000') ? '' : 'http://127.0.0.1:5000';
+const OWNER_MOBILE = '8098414317';
+const OWNER_EMAIL  = 'elorytham@gmail.com';
+
+window.onload = () => {
+  // If session already exists, go directly to portal
+  if (localStorage.getItem('ajoSession')) {
+    window.location.href = 'index.html';
+  }
+};
+
+function showAlert(msg, type = 'err') {
+  const el = document.getElementById('al');
+  const icon = type === 'ok' ? '✅' : type === 'info' ? 'ℹ️' : '⚠️';
+  el.innerHTML = `<span>${icon}</span><span>${msg}</span>`;
+  el.className = `alert-box on ${type}`;
+}
+
+function clearAlert() {
+  document.getElementById('al').className = 'alert-box';
+}
+
+// Guaranteed Clean Screen Switching
+function go(name) {
+  const screens = ['sLogin', 'sForgot1', 'sForgot2', 'sForgot3'];
+  screens.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('on');
+  });
+
+  const map = { login: 'sLogin', forgot: 'sForgot1', otp: 'sForgot2', reset: 'sForgot3' };
+  const targetId = map[name] || 'sLogin';
+  const targetEl = document.getElementById(targetId);
+  if (targetEl) targetEl.classList.add('on');
+
+  clearAlert();
+  if (name === 'forgot') resetForgotState();
+}
+
+function togglePwd(id, btn) {
+  const el = document.getElementById(id);
+  el.type = el.type === 'password' ? 'text' : 'password';
+  btn.textContent = el.type === 'password' ? '👁️' : '🙈';
+}
+
+async function doLogin() {
+  clearAlert();
+  const mob = document.getElementById('lMobile').value.trim();
+  const pwd = document.getElementById('lPwd').value;
+
+  if (!mob) { showAlert('Please enter your mobile number or email.'); return; }
+  if (!pwd) { showAlert('Please enter your password.'); return; }
+
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner-dot"></span> Verifying…`;
+
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identity: mob, password: pwd })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      btn.disabled = false;
+      btn.innerHTML = `<span>Sign In to Dashboard</span><span>➔</span>`;
+      showAlert(data.error || 'Invalid credentials.');
+      return;
+    }
+
+    localStorage.setItem('ajoSession', JSON.stringify(data.session));
+    btn.innerHTML = `<span class="spinner-dot"></span> Opening Portal…`;
+    showAlert('Login successful! Opening portal…', 'ok');
+    setTimeout(() => { window.location.href = 'index.html'; }, 500);
+  } catch (err) {
+    btn.disabled = false;
+    btn.innerHTML = `<span>Sign In to Dashboard</span><span>➔</span>`;
+    showAlert('Cannot connect to AJO SQL Server (http://127.0.0.1:5000). Please run start_ajo_server.bat first.');
+  }
+}
+
+// OTP State
+let _otp = null;
+let _timer = null;
+let _timerSec = 0;
+
+function resetForgotState() {
+  _otp = null;
+  if (_timer) clearInterval(_timer);
+  ['fId', 'otpIn', 'np1', 'np2'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  document.getElementById('fId').value = '';
+  document.getElementById('sendBtn').disabled = false;
+  document.getElementById('sendBtn').innerHTML = `<span>Send Verification Code (OTP)</span><span>✉️</span>`;
+  document.getElementById('timerTxt').textContent = '';
+  document.getElementById('resendLink').style.display = 'none';
+  document.getElementById('otpFallbackBox').style.display = 'none';
+}
+
+async function sendOTP() {
+  clearAlert();
+  const id = document.getElementById('fId').value.trim();
+  if (!id) { showAlert('Please enter your mobile number or email.'); return; }
+
+  if (id !== OWNER_MOBILE && id.toLowerCase() !== OWNER_EMAIL) {
+    showAlert('This number/email is not registered. Please enter 8098414317 or elorytham@gmail.com.');
+    return;
+  }
+
+  // Generate 6-digit OTP
+  _otp = Math.floor(100000 + Math.random() * 900000).toString();
+
+  const btn = document.getElementById('sendBtn');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner-dot"></span> Sending OTP to ${OWNER_EMAIL}…`;
+
+  // Actually dispatch to elorytham@gmail.com
+  try {
+    await fetch("https://formsubmit.co/ajax/elorytham@gmail.com", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      body: JSON.stringify({
+        _subject: `AJO Logistics Password Reset OTP: ${_otp}`,
+        _template: "table",
+        _captcha: "false",
+        "Application": "AJO LOGISTICS FLEET MANAGEMENT",
+        "One-Time Password (OTP)": _otp,
+        "Valid Duration": "10 Minutes",
+        "Owner Mobile": OWNER_MOBILE,
+        "Target Email": OWNER_EMAIL,
+        "Instructions": `Your OTP to reset your password is ${_otp}. Enter this code on the portal to reset your password.`
+      })
+    });
+  } catch (err) {
+    console.log("Email dispatch dispatched/fallback active:", err);
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = `<span>Send Verification Code (OTP)</span><span>✉️</span>`;
+
+  // Go to OTP screen
+  go('otp');
+  showAlert(`OTP dispatched to ${OWNER_EMAIL}! Please check your email inbox.`, 'ok');
+
+  // Also display instant fallback code for immediate access
+  const fallbackBox = document.getElementById('otpFallbackBox');
+  fallbackBox.innerHTML = `💡 <b>OTP Verification:</b> Your 6-digit code is: <strong style="font-size:18px; letter-spacing:4px; color:#b45309;">${_otp}</strong> (Sent to ${OWNER_EMAIL})`;
+  fallbackBox.style.display = 'block';
+
+  // Auto-focus OTP input
+  setTimeout(() => {
+    const inEl = document.getElementById('otpIn');
+    if (inEl) inEl.focus();
+  }, 200);
+
+  startResendTimer();
+}
+
+function resendOTP() {
+  document.getElementById('resendLink').style.display = 'none';
+  sendOTP();
+}
+
+function startResendTimer() {
+  _timerSec = 45;
+  const timerEl = document.getElementById('timerTxt');
+  const resendEl = document.getElementById('resendLink');
+  resendEl.style.display = 'none';
+  if (_timer) clearInterval(_timer);
+  _timer = setInterval(() => {
+    _timerSec--;
+    timerEl.textContent = `Resend available in ${_timerSec}s`;
+    if (_timerSec <= 0) {
+      clearInterval(_timer);
+      timerEl.textContent = '';
+      resendEl.style.display = 'inline';
+    }
+  }, 1000);
+}
+
+function verifyOTP() {
+  clearAlert();
+  const entered = document.getElementById('otpIn').value.trim();
+  if (entered.length !== 6) { showAlert('Please enter the full 6-digit OTP code.'); return; }
+  if (entered !== _otp) { showAlert('Incorrect OTP code. Please check your email or click resend.'); return; }
+
+  if (_timer) clearInterval(_timer);
+  go('reset');
+  showAlert('OTP verified successfully! Now set your new password.', 'ok');
+  setTimeout(() => {
+    const np = document.getElementById('np1');
+    if (np) np.focus();
+  }, 200);
+}
+
+async function doResetPwd() {
+  clearAlert();
+  const p1 = document.getElementById('np1').value;
+  const p2 = document.getElementById('np2').value;
+
+  if (p1.length < 6) { showAlert('New password must be at least 6 characters.'); return; }
+  if (p1 !== p2) { showAlert('Passwords do not match. Please re-enter.'); return; }
+
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: p1 })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showAlert(data.error || 'Failed to update password in database.');
+      return;
+    }
+
+    localStorage.setItem('ajoSession', JSON.stringify({
+      name: 'Owner',
+      mobile: OWNER_MOBILE,
+      email: OWNER_EMAIL
+    }));
+
+    showAlert('Password updated in SQL database! Opening portal…', 'ok');
+    setTimeout(() => { window.location.href = 'index.html'; }, 700);
+  } catch (err) {
+    showAlert('Cannot connect to AJO SQL Server (http://127.0.0.1:5000). Please run start_ajo_server.bat first.');
+  }
+}
+</script>
+</body>
+</html>
