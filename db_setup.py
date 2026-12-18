@@ -3,17 +3,52 @@
 Idempotent MySQL setup & Excel data seeder for AJO LOGISTICS.
 Ensures database 'ajo_transports', tables (vehicles, trip_expenses, drivers,
 driver_expenses, app_settings), the 47 Sep/Oct 2026 trip records, and default drivers exist.
+
+AJO LOGISTICS - MySQL Database Setup
+Supports Local MySQL and Railway Cloud MySQL.
 """
 import os
 import mysql.connector
+from dotenv import load_dotenv
+
+load_dotenv()
 
 DB_CONFIG = {
-    "host": os.environ.get("MYSQL_HOST", "127.0.0.1"),
-    "port": int(os.environ.get("MYSQL_PORT", "3306")),
-    "user": os.environ.get("MYSQL_USER", "root"),
-    "password": os.environ.get("MYSQL_PASSWORD", "root@123"),
+    "host": (
+        os.getenv("MYSQLHOST")
+        or os.getenv("MYSQL_HOST")
+        or "127.0.0.1"
+    ),
+
+    "port": int(
+        os.getenv("MYSQLPORT")
+        or os.getenv("MYSQL_PORT")
+        or "3306"
+    ),
+
+    "user": (
+        os.getenv("MYSQLUSER")
+        or os.getenv("MYSQL_USER")
+        or "root"
+    ),
+
+    "password": (
+        os.getenv("MYSQLPASSWORD")
+        or os.getenv("MYSQL_PASSWORD")
+        or ""
+    ),
 }
-DB_NAME = os.environ.get("MYSQL_DB", "ajo_transports")
+DB_NAME = (
+    os.getenv("MYSQL_DB")
+    or os.getenv("MYSQLDATABASE")
+    or "ajo_transports"
+)
+
+if not DB_CONFIG["password"]:
+    raise RuntimeError(
+        "MySQL password missing. "
+        "Please configure MYSQL_PASSWORD."
+    )
 
 # The 47 unique trips from the September & October 2026 Excel reports
 INITIAL_EXCEL_TRIPS = [
@@ -74,70 +109,170 @@ DEFAULT_DRIVERS = [
 
 
 def setup_database():
-    conn = mysql.connector.connect(**DB_CONFIG)
-    cur = conn.cursor()
 
-    sql_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "database.sql")
-    with open(sql_path, "r", encoding="utf-8") as f:
-        sql_script = f.read()
+    conn = None
+    cur = None
 
-    # Execute statements from database.sql
-    for stmt in [s.strip() for s in sql_script.split(";") if s.strip()]:
-        cur.execute(stmt)
-    conn.commit()
+    try:
 
-    cur.execute(f"USE `{DB_NAME}`")
+        conn = mysql.connector.connect(**DB_CONFIG)
+        cur = conn.cursor()
 
-    # Seed vehicles labels cleanly if blank
-    vehicle_labels = {
-        "TN 66 AK 6635": "Vehicle 1 • Heavy Cargo",
-        "TN 66 AL 1485": "Vehicle 2 • Freight Carrier",
-        "TN 38 DK 0813": "Vehicle 3 • Express Transport",
-    }
-    for vnum, vlabel in vehicle_labels.items():
+        sql_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "database.sql"
+        )
+
+        with open(sql_path, "r", encoding="utf-8") as file:
+            sql_script = file.read()
+
+        # Execute database schema
+        for stmt in [
+            s.strip()
+            for s in sql_script.split(";")
+            if s.strip()
+        ]:
+            cur.execute(stmt)
+
+        conn.commit()
+
+        cur.execute(f"USE `{DB_NAME}`")
+
+        # ==================================
+        # VEHICLE LABELS
+        # ==================================
+
+        vehicle_labels = {
+            "TN 66 AK 6635": "Vehicle 1 • Heavy Cargo",
+            "TN 66 AL 1485": "Vehicle 2 • Freight Carrier",
+            "TN 38 DK 0813": "Vehicle 3 • Express Transport",
+        }
+
+        for vnum, vlabel in vehicle_labels.items():
+
+            cur.execute(
+                """
+                UPDATE vehicles
+                SET vehicle_label = %s
+                WHERE vehicle_number = %s
+                AND (
+                    vehicle_label IS NULL
+                    OR vehicle_label = ''
+                )
+                """,
+                (vlabel, vnum)
+            )
+
+        # ==================================
+        # INITIAL TRIP DATA
+        # ==================================
+
         cur.execute(
-            "UPDATE vehicles SET vehicle_label = %s WHERE vehicle_number = %s AND (vehicle_label IS NULL OR vehicle_label = '')",
-            (vlabel, vnum),
+            "SELECT COUNT(*) FROM trip_expenses"
         )
 
-    # Ensure Excel trips exist without duplicating existing rows
-    cur.execute("SELECT COUNT(*) FROM trip_expenses")
-    trip_count = cur.fetchone()[0]
-    if trip_count == 0:
-        cur.executemany(
-            """
-            INSERT INTO trip_expenses
-            (trip_date, vehicle_number, pickup_location, drop_location, description,
-             trip_amount, diesel_expense, toll_expense, driver_salary, other_expenses, pending_amount)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """,
-            INITIAL_EXCEL_TRIPS,
+        trip_count = cur.fetchone()[0]
+
+        if trip_count == 0:
+
+            cur.executemany(
+                """
+                INSERT INTO trip_expenses
+                (
+                    trip_date,
+                    vehicle_number,
+                    pickup_location,
+                    drop_location,
+                    description,
+                    trip_amount,
+                    diesel_expense,
+                    toll_expense,
+                    driver_salary,
+                    other_expenses,
+                    pending_amount
+                )
+                VALUES (
+                    %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s, %s
+                )
+                """,
+                INITIAL_EXCEL_TRIPS
+            )
+
+            print(
+                f"Inserted {len(INITIAL_EXCEL_TRIPS)} "
+                "initial trip records."
+            )
+
+        else:
+
+            print(
+                f"trip_expenses already contains "
+                f"{trip_count} rows; skipping duplicate seed."
+            )
+
+        # ==================================
+        # DEFAULT DRIVERS
+        # ==================================
+
+        cur.execute(
+            "SELECT COUNT(*) FROM drivers"
         )
-        print(f"Inserted {len(INITIAL_EXCEL_TRIPS)} initial Excel trip records.")
-    else:
-        print(f"trip_expenses already contains {trip_count} rows; skipping duplicate seed.")
 
-    # Seed default drivers if empty
-    cur.execute("SELECT COUNT(*) FROM drivers")
-    drv_count = cur.fetchone()[0]
-    if drv_count == 0:
-        cur.executemany(
-            """
-            INSERT INTO drivers
-            (name, phone, place, joining_date, relieving_date, vehicle_number, notes)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
-            """,
-            DEFAULT_DRIVERS,
-        )
-        print(f"Inserted {len(DEFAULT_DRIVERS)} default drivers.")
-    else:
-        print(f"drivers already contains {drv_count} rows; skipping duplicate seed.")
+        drv_count = cur.fetchone()[0]
 
-    conn.commit()
-    cur.close()
-    conn.close()
-    print("Database setup complete.")
+        if drv_count == 0:
 
+            cur.executemany(
+                """
+                INSERT INTO drivers
+                (
+                    name,
+                    phone,
+                    place,
+                    joining_date,
+                    relieving_date,
+                    vehicle_number,
+                    notes
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                DEFAULT_DRIVERS
+            )
+
+            print(
+                f"Inserted {len(DEFAULT_DRIVERS)} "
+                "default drivers."
+            )
+
+        else:
+
+            print(
+                f"drivers already contains "
+                f"{drv_count} rows; skipping duplicate seed."
+            )
+
+        conn.commit()
+
+        print("Database setup complete.")
+
+    except Exception:
+        if conn:
+            conn.rollback()
+        raise
+
+    finally:
+
+        if cur:
+            cur.close()
+
+        if conn:
+            conn.close()
+
+
+# ==========================================
+# MAIN
+# ==========================================
 
 if __name__ == "__main__":
     setup_database()
