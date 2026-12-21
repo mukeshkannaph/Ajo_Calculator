@@ -21,15 +21,82 @@ from urllib.parse import urlparse
 
 import mysql.connector
 from mysql.connector import pooling
-from db_setup import DB_CONFIG, DB_NAME
+from db_setup import DB_CONFIG, DB_NAME, setup_database
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 HOST = os.environ.get("AJO_HOST", "0.0.0.0")
 PORT = int(
     os.environ.get("PORT")
     or os.environ.get("AJO_PORT", "5000")
 )
+# ---------------- SESSION MANAGEMENT ----------------
 
+SESSION_DURATION_HOURS = 12
+
+
+def create_session(conn):
+    """Create a secure owner session."""
+
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+
+    cur = conn.cursor()
+
+    try:
+        cur.execute("""
+            INSERT INTO owner_sessions (token_hash, expires_at)
+            VALUES (%s, DATE_ADD(NOW(), INTERVAL %s HOUR))
+        """, (token_hash, SESSION_DURATION_HOURS))
+
+        conn.commit()
+
+        return token
+
+    finally:
+        cur.close()
+
+def validate_session(conn, token):
+    """Validate an owner session."""
+
+    if not token:
+        return False
+
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    cur = conn.cursor()
+
+    try:
+        cur.execute("""
+            SELECT id
+            FROM owner_sessions
+            WHERE token_hash = %s
+              AND expires_at > NOW()
+        """, (token_hash,))
+
+        session = cur.fetchone()
+
+        return session is not None
+
+    finally:
+        cur.close()
+
+def delete_session(conn, token):
+    """Delete an owner session during logout."""
+    if not token:
+        return
+
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    cur = conn.cursor()
+
+    cur.execute("""
+        DELETE FROM owner_sessions
+        WHERE token_hash = %s
+    """, (token_hash,))
+
+    conn.commit()
+    cur.close()
+    
 otp_store = {}
+# Login rate limiting
+login_attempts = {}
 
 POOL_CONFIG = {
     **DB_CONFIG,
@@ -147,39 +214,157 @@ def serialize_driver(row, expenses_list):
         "notes": row["notes"] or "",
         "expenses": expenses_list,
     }
+def hash_password(password, salt=None):
+    if salt is None:
+        salt = secrets.token_hex(16)
 
+    password_hash = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        salt.encode("utf-8"),
+        600000
+    ).hex()
+
+    return salt, password_hash
+
+
+def verify_password(password, salt, stored_hash):
+    _, password_hash = hash_password(password, salt)
+    return secrets.compare_digest(password_hash, stored_hash)
 
 class AjoRequestHandler(SimpleHTTPRequestHandler):
+    def list_directory(self, path):
+        self.send_error(403, "Directory listing is disabled.")
+        return None
+
+    def translate_path(self, path):
+        requested_path = urlparse(path).path
+
+        blocked_extensions = (
+            ".env",
+            ".sql",
+            ".bat",
+            ".py",
+            ".pyc",
+            ".log",
+            ".ini"
+        )
+
+        filename = os.path.basename(requested_path).lower()
+
+        if filename.startswith(".") or filename.endswith(blocked_extensions):
+            return os.path.join(BASE_DIR, "__blocked_file__")
+
+        return super().translate_path(path)
+    
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=BASE_DIR, **kwargs)
 
     def end_headers(self):
-        # Enable CORS so VS Code Live Server (e.g. :5500) or :5000 both work seamlessly
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        allowed_origins = [
+            "https://mukeshkannaph.github.io",
+            "http://127.0.0.1:5500"
+        ]
+
+        origin = self.headers.get("Origin", "")
+
+        if origin in allowed_origins:
+            self.send_header(
+                "Access-Control-Allow-Origin",
+                origin
+            )
+
+        self.send_header(
+            "Access-Control-Allow-Methods",
+            "GET, POST, PUT, DELETE, OPTIONS"
+        )
+
+        self.send_header(
+            "Access-Control-Allow-Headers",
+            "Content-Type, Authorization"
+        )
+
+        self.send_header("Vary", "Origin")
         self.send_header("Cache-Control", "no-store")
+
         super().end_headers()
 
     def do_OPTIONS(self):
+        origin = self.headers.get("Origin", "")
+
+        allowed_origins = [
+            "https://mukeshkannaph.github.io",
+            "http://127.0.0.1:5500"
+        ]
+
         self.send_response(204)
+
+        if origin in allowed_origins:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+            self.send_header("Access-Control-Max-Age", "600")
+            self.send_header("Vary", "Origin")
+
         self.end_headers()
 
     def send_json(self, status, payload):
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        body = json.dumps(
+            payload,
+            ensure_ascii=False
+        ).encode("utf-8")
+
+        origin = self.headers.get("Origin", "")
+
+        allowed_origins = [
+            "https://mukeshkannaph.github.io",
+            "http://127.0.0.1:5500"
+        ]
+
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("Cache-Control", "no-store")
+
+        if origin in allowed_origins:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+
+        self.send_header(
+            "Content-Type",
+            "application/json; charset=utf-8"
+        )
+
         self.send_header("Content-Length", str(len(body)))
+
         self.end_headers()
         self.wfile.write(body)
 
     def read_json_body(self):
-        length = int(self.headers.get("Content-Length", "0") or 0)
-        if length <= 0:
-            return {}
-        raw = self.rfile.read(length)
-        return json.loads(raw.decode("utf-8"))
+        MAX_BODY_SIZE = 1 * 1024 * 1024  # 1 MB
 
+        try:
+            length = int(self.headers.get("Content-Length", "0") or 0)
+
+            if length <= 0:
+                return {}
+
+            if length > MAX_BODY_SIZE:
+                raise ValueError("Request body is too large")
+
+            raw = self.rfile.read(length)
+
+            body = json.loads(raw.decode("utf-8"))
+
+            if not isinstance(body, dict):
+                raise ValueError("Invalid JSON format")
+
+            return body
+
+        except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
+            raise ValueError("Invalid request body")
+    
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
@@ -221,17 +406,44 @@ class AjoRequestHandler(SimpleHTTPRequestHandler):
             conn = get_conn()
             cur = conn.cursor(dictionary=True)
 
-            if path == "/api/health":
-                cur.execute("SELECT COUNT(*) AS cnt FROM trip_expenses")
-                trip_cnt = cur.fetchone()["cnt"]
-                cur.execute("SELECT COUNT(*) AS cnt FROM drivers")
-                drv_cnt = cur.fetchone()["cnt"]
-                return self.send_json(200, {
-                    "ok": True,
-                    "database": DB_NAME,
-                    "tripCount": trip_cnt,
-                    "driverCount": drv_cnt,
+            # Check authentication for private API routes
+            if path not in ["/api/health", "/api/auth/check"]:
+                auth_header = self.headers.get("Authorization", "")
+                token = ""
+
+                if auth_header.startswith("Bearer "):
+                    token = auth_header[7:].strip()
+
+                if not validate_session(conn, token):
+                    return self.send_json(401, {
+                        "ok": False,
+                        "error": "Unauthorized. Please login again."
+                    })
+
+            # Verify owner login session
+            if path == "/api/auth/check":
+                auth_header = self.headers.get("Authorization", "")
+                token = ""
+
+                if auth_header.startswith("Bearer "):
+                    token = auth_header[7:].strip()
+
+                if validate_session(conn, token):
+                    return self.send_json(200, {
+                        "ok": True,
+                        "authenticated": True
+                    })
+
+                return self.send_json(401, {
+                    "ok": False,
+                    "authenticated": False,
+                    "error": "Session expired. Please login again."
                 })
+            
+            if path == "/api/health":
+                return self.send_json(200, {"ok": True,
+                 "status": "Server is running"
+             })
 
             if path == "/api/vehicles":
                 cur.execute("SELECT id, vehicle_number, vehicle_label, is_active FROM vehicles WHERE is_active = 1 ORDER BY id ASC")
@@ -280,14 +492,20 @@ class AjoRequestHandler(SimpleHTTPRequestHandler):
                 return self.send_json(200, {"drivers": result})
 
             return self.send_json(404, {"error": f"Unknown API endpoint: {path}"})
+        
         except Exception as exc:
-            return self.send_json(500, {"error": str(exc)})
+            print(f"[SERVER ERROR] {type(exc).__name__}")
+
+            return self.send_json(500, {
+                "ok": False,
+                "error": "Something went wrong. Please try again later."
+            })
+
         finally:
             if cur:
                 cur.close()
             if conn:
                 conn.close()
-
      # --------------------------------------------------------
     # API POST HANDLERS
     # --------------------------------------------------------
@@ -298,6 +516,13 @@ class AjoRequestHandler(SimpleHTTPRequestHandler):
         try:
             body = self.read_json_body()
 
+        except ValueError:
+            return self.send_json(400, {
+                "ok": False,
+                "error": "Invalid request body."
+            })
+
+        try:
             # =================================================
             # 1. SEND PASSWORD RESET OTP
             # =================================================
@@ -332,7 +557,7 @@ class AjoRequestHandler(SimpleHTTPRequestHandler):
                     })
 
                 except Exception as e:
-                    print("OTP Email Error:", e)
+                    print(f"[OTP EMAIL ERROR] {type(e).__name__}")
 
                     return self.send_json(500, {
                         "ok": False,
@@ -402,13 +627,38 @@ class AjoRequestHandler(SimpleHTTPRequestHandler):
             cur = conn.cursor(dictionary=True)
 
             # =================================================
-            # 4. AUTH LOGIN
+            # 4. CHECK AUTHENTICATION FOR PRIVATE API ROUTES
+            # =================================================
+            if path not in [
+                "/api/auth/login",
+                "/api/auth/send-otp",
+                "/api/auth/verify-otp",
+                "/api/auth/reset-password"
+            ]:
+                auth_header = self.headers.get("Authorization", "")
+                token = ""
+
+                if auth_header.startswith("Bearer "):
+                    token = auth_header[7:].strip()
+
+                if not validate_session(conn, token):
+                    return self.send_json(401, {
+                        "ok": False,
+                        "error": "Unauthorized. Please login again."
+                    })
+                
+                       # =================================================
+            # 4. OWNER LOGIN
             # =================================================
             if path == "/api/auth/login":
 
                 identity = str(body.get("identity", "")).strip()
                 password = str(body.get("password", ""))
-
+                if not identity or not password:
+                    return self.send_json(400, {
+                        "ok": False,
+                        "error": "Please enter your email/mobile number and password."
+                    })
                 cur.execute(
                     "SELECT setting_key, setting_value FROM app_settings"
                 )
@@ -418,18 +668,14 @@ class AjoRequestHandler(SimpleHTTPRequestHandler):
                     for r in cur.fetchall()
                 }
 
-                owner_mobile = settings.get(
-                    "owner_mobile", "8098414317"
-                )
+                owner_mobile = settings.get("owner_mobile", "")
+                owner_email = settings.get("owner_email", "")
 
-                owner_email = settings.get(
-                    "owner_email", "elorytham@gmail.com"
-                )
+                owner_salt = settings.get("owner_password_salt")
+                owner_hash = settings.get("owner_password_hash")
+                owner_pwd = settings.get("owner_password")
 
-                owner_pwd = settings.get(
-                    "owner_password", "Ajo@123"
-                )
-
+                # Verify owner identity
                 if (
                     identity != owner_mobile
                     and identity.lower() != owner_email.lower()
@@ -439,21 +685,62 @@ class AjoRequestHandler(SimpleHTTPRequestHandler):
                         "error": "Incorrect mobile number or email."
                     })
 
-                if password != owner_pwd:
+                # Verify password
+                if owner_hash and owner_salt:
+
+                    password_valid = verify_password(
+                        password, owner_salt, owner_hash
+                    )
+
+                elif owner_pwd:
+
+                    password_valid = secrets.compare_digest(
+                        password, owner_pwd
+                    )
+
+                    # Migrate old plaintext password to hashed password
+                    if password_valid:
+
+                        salt, pwd_hash = hash_password(password)
+
+                        cur.execute("""
+                            INSERT INTO app_settings
+                            (setting_key, setting_value)
+                            VALUES
+                                ('owner_password_salt', %s),
+                                ('owner_password_hash', %s)
+                            ON DUPLICATE KEY UPDATE
+                                setting_value = VALUES(setting_value)
+                        """, (salt, pwd_hash))
+
+                        cur.execute("""
+                            DELETE FROM app_settings
+                            WHERE setting_key = 'owner_password'
+                        """)
+
+                        conn.commit()
+
+                else:
+                    password_valid = False
+
+                if not password_valid:
                     return self.send_json(401, {
                         "ok": False,
                         "error": "Incorrect password."
                     })
 
+                # Create secure login session
+                token = create_session(conn)
+
                 return self.send_json(200, {
                     "ok": True,
+                    "token": token,
                     "session": {
                         "name": "Owner",
                         "mobile": owner_mobile,
                         "email": owner_email
                     }
                 })
-
             # =================================================
             # 5. RESET PASSWORD AFTER OTP VERIFICATION
             # =================================================
@@ -494,22 +781,32 @@ class AjoRequestHandler(SimpleHTTPRequestHandler):
                         "error": "Password must be at least 6 characters."
                     })
 
+                salt, pwd_hash = hash_password(new_pwd)
+
                 cur.execute(
                     """
                     INSERT INTO app_settings
                     (setting_key, setting_value)
-                    VALUES ('owner_password', %s)
+                    VALUES ('owner_password_salt', %s),
+                           ('owner_password_hash', %s)
                     ON DUPLICATE KEY UPDATE
                     setting_value = VALUES(setting_value)
                     """,
-                    (new_pwd,)
+                    (salt, pwd_hash)
                 )
+
+                cur.execute(
+                    """
+                    DELETE FROM app_settings
+                    WHERE setting_key = 'owner_password'
+                    """
+                )
+                cur.execute("DELETE FROM owner_sessions")
 
                 conn.commit()
 
                 # OTP and reset token can only be used once.
                 otp_store.pop(email, None)
-
                 return self.send_json(200, {
                     "ok": True,
                     "message": "Password reset successfully."
@@ -829,10 +1126,11 @@ class AjoRequestHandler(SimpleHTTPRequestHandler):
             if conn:
                 conn.rollback()
 
-            print("POST API Error:", exc)
+            print(f"[POST API ERROR] {type(exc).__name__}")
 
             return self.send_json(500, {
-                "error": str(exc)
+                "ok": False,
+                "error": "Something went wrong. Please try again later."
             })
 
         finally:
@@ -842,15 +1140,324 @@ class AjoRequestHandler(SimpleHTTPRequestHandler):
 
             if conn:
                 conn.close()
+
+        # --------------------------------------------------------
+    # API PUT HANDLERS
+    # --------------------------------------------------------
+    def handle_api_put(self, path):
+        conn = None
+        cur = None
+
+        try:
+            body = self.read_json_body()
+
+        except ValueError:
+            return self.send_json(400, {
+                "ok": False,
+                "error": "Invalid request body."
+            })
+        try:
+            conn = get_conn()
+            cur = conn.cursor(dictionary=True)
+
+            # =================================================
+            # CHECK AUTHENTICATION FOR PRIVATE API ROUTES
+            # =================================================
+            auth_header = self.headers.get("Authorization", "")
+            token = ""
+
+            if auth_header.startswith("Bearer "):
+                token = auth_header[7:].strip()
+
+            if not validate_session(conn, token):
+                return self.send_json(401, {
+                    "ok": False,
+                    "error": "Unauthorized. Please login again."
+                })
+            # 1. Update Trip
+            m_trip = re.match(r"^/api/trips/(\d+)$", path)
+
+            if m_trip:
+                trip_id = int(m_trip.group(1))
+
+                cur.execute(
+                    """
+                    UPDATE trip_expenses
+                    SET trip_date = %s,
+                        vehicle_number = %s,
+                        pickup_location = %s,
+                        drop_location = %s,
+                        description = %s,
+                        trip_amount = %s,
+                        diesel_expense = %s,
+                        toll_expense = %s,
+                        driver_salary = %s,
+                        other_expenses = %s,
+                        pending_amount = %s
+                    WHERE id = %s
+                    """,
+                    (
+                        body.get("date"),
+                        body.get("vehicle"),
+                        body.get("pickup", ""),
+                        body.get("drop", ""),
+                        body.get("desc", ""),
+                        to_float(body.get("amount")),
+                        to_float(body.get("diesel")),
+                        to_float(body.get("toll")),
+                        to_float(body.get("driver")),
+                        to_float(body.get("other")),
+                        to_float(body.get("pending")),
+                        trip_id
+                    )
+                )
+
+                if cur.rowcount == 0:
+                    cur.execute(
+                        "SELECT id FROM trip_expenses WHERE id = %s",
+                        (trip_id,)
+                    )
+
+                    if not cur.fetchone():
+                        return self.send_json(404, {"error": "Trip not found"})
+
+                conn.commit()
+
+                cur.execute(
+                    """
+                    SELECT id, trip_date, vehicle_number,
+                           pickup_location, drop_location, description,
+                           trip_amount, diesel_expense, toll_expense,
+                           driver_salary, other_expenses,
+                           total_expenses, pending_amount,
+                           received_amount, profit_loss
+                    FROM trip_expenses
+                    WHERE id = %s
+                    """,
+                    (trip_id,)
+                )
+
+                row = cur.fetchone()
+
+                return self.send_json(
+                    200,
+                    {"trip": serialize_trip(row)}
+                )
+
+            # 2. Update Driver
+            m_drv = re.match(r"^/api/drivers/(\d+)$", path)
+
+            if m_drv:
+                drv_id = int(m_drv.group(1))
+
+                cur.execute(
+                    """
+                    UPDATE drivers
+                    SET name = %s,
+                        phone = %s,
+                        place = %s,
+                        joining_date = %s,
+                        relieving_date = %s,
+                        vehicle_number = %s,
+                        notes = %s
+                    WHERE id = %s
+                    """,
+                    (
+                        body.get("name", "").strip(),
+                        body.get("phone", "").strip(),
+                        body.get("place", "").strip(),
+                        body.get("joiningDate") or None,
+                        body.get("relievingDate") or None,
+                        body.get("vehicle", "").strip(),
+                        body.get("notes", "").strip(),
+                        drv_id
+                    )
+                )
+
+                if cur.rowcount == 0:
+                    cur.execute(
+                        "SELECT id FROM drivers WHERE id = %s",
+                        (drv_id,)
+                    )
+
+                    if not cur.fetchone():
+                        return self.send_json(404, {"error": "Driver not found"})
+
+                conn.commit()
+
+                return self.send_json(200, {
+                    "ok": True,
+                    "message": "Driver updated successfully"
+                })
+
+            return self.send_json(
+                404,
+                {"ok": False, "error": f"Unknown API endpoint: {path}"}
+            )
+
+        except Exception as exc:
+            if conn:
+                conn.rollback()
+
+            print(f"[PUT API ERROR] {type(exc).__name__}")
+
+            return self.send_json(500, {
+                "ok": False,
+                "error": "Something went wrong. Please try again later."
+            })
+        finally:
+            if cur:
+                cur.close()
+
+            if conn:
+                conn.close()
+        # --------------------------------------------------------
+    # API DELETE HANDLERS
+    # --------------------------------------------------------
+    def handle_api_delete(self, path):
+        conn = None
+        cur = None
+
+        try:
+            conn = get_conn()
+            cur = conn.cursor(dictionary=True)
+
+            # =================================================
+            # CHECK AUTHENTICATION
+            # =================================================
+            auth_header = self.headers.get("Authorization", "")
+            token = ""
+
+            if auth_header.startswith("Bearer "):
+                token = auth_header[7:].strip()
+
+            if not validate_session(conn, token):
+                return self.send_json(401, {
+                    "ok": False,
+                    "error": "Unauthorized. Please login again."
+                })
+
+            # =================================================
+            # 1. DELETE TRIP
+            # =================================================
+            m_trip = re.match(r"^/api/trips/(\d+)$", path)
+
+            if m_trip:
+                trip_id = int(m_trip.group(1))
+
+                cur.execute(
+                    "DELETE FROM trip_expenses WHERE id = %s",
+                    (trip_id,)
+                )
+
+                if cur.rowcount == 0:
+                    conn.rollback()
+                    return self.send_json(404, {
+                        "ok": False,
+                        "error": "Trip not found"
+                    })
+
+                conn.commit()
+                return self.send_json(200, {"ok": True})
+
+            # =================================================
+            # 2. DELETE DRIVER
+            # =================================================
+            m_drv = re.match(r"^/api/drivers/(\d+)$", path)
+
+            if m_drv:
+                drv_id = int(m_drv.group(1))
+
+                cur.execute(
+                    "DELETE FROM drivers WHERE id = %s",
+                    (drv_id,)
+                )
+
+                if cur.rowcount == 0:
+                    conn.rollback()
+                    return self.send_json(404, {
+                        "ok": False,    
+                        "error": "Driver not found"
+                    })
+
+                conn.commit()
+                return self.send_json(200, {"ok": True})
+
+            # =================================================
+            # 3. DELETE DRIVER EXPENSE
+            # =================================================
+            m_exp = re.match(
+                r"^/api/driver-expenses/(\d+)$",
+                path
+            )
+
+            if m_exp:
+                exp_id = int(m_exp.group(1))
+
+                cur.execute(
+                    "DELETE FROM driver_expenses WHERE id = %s",
+                    (exp_id,)
+                )
+
+                if cur.rowcount == 0:
+                    conn.rollback()
+                    return self.send_json(404, {
+                        "ok": False,
+                        "error": "Expense not found"
+                    })
+
+                conn.commit()
+                return self.send_json(200, {"ok": True})
+
+            return self.send_json(404, {
+                "ok": False,
+                "error": "API endpoint not found."
+})
+
+        except Exception as exc:
+            if conn:
+                conn.rollback()
+
+            print(f"[DELETE API ERROR] {type(exc).__name__}")
+
+            return self.send_json(500, {
+                "ok": False,
+                "error": "Something went wrong. Please try again later."
+            })
+
+        finally:
+            if cur:
+                cur.close()
+
+            if conn:
+                conn.close()
+
+def init_pool():
+    global db_pool
+
+    db_pool = pooling.MySQLConnectionPool(**POOL_CONFIG)
+
+
 if __name__ == "__main__":
+
+    print("Initializing AJO LOGISTICS database...")
+
+    setup_database(seed_data=False)
+
+    print("Initializing database connection pool...")
+
     init_pool()
 
     server = ThreadingHTTPServer((HOST, PORT), AjoRequestHandler)
 
-    print(f"AJO LOGISTICS Server running on http://localhost:{PORT} (MySQL: {DB_NAME})")
+    print(
+        f"AJO LOGISTICS Server running on http://localhost:{PORT} "
+        f"(MySQL: {DB_NAME})"
+    )
 
     try:
         server.serve_forever()
+
     except KeyboardInterrupt:
         print("\nShutting down server...")
         server.server_close()

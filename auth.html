@@ -799,7 +799,7 @@ const API_BASE =
      window.location.hostname === 'localhost')
         ? window.location.origin
         : 'https://ajo-logistics-backend.onrender.com';
-        
+
 const OWNER_MOBILE = '8098414317';
 const OWNER_EMAIL = 'elorytham@gmail.com';
 
@@ -813,13 +813,33 @@ let _timerSec = 0;
 // PAGE LOAD
 // ==========================================
 
-window.onload = () => {
-    if (localStorage.getItem('ajoSession')) {
-        window.location.href = 'index.html';
+window.onload = async () => {
+const session = localStorage.getItem('ajoSession');
+
+if (!session) {
+    return;
+}
+
+try {
+    const response = await fetch(`${API_BASE}/api/auth/check`, {
+        method: 'GET',
+        headers: {
+            'Authorization': `Bearer ${session}`
+        }
+    });
+
+    if (!response.ok) {
+        localStorage.removeItem('ajoSession');
+        return;
     }
+
+    window.location.href = 'index.html';
+
+} catch (error) {
+    console.error('Session verification failed:', error);
+}
+
 };
-
-
 // ==========================================
 // ALERT FUNCTIONS
 // ==========================================
