@@ -1163,7 +1163,12 @@
 // ============================================================
 // DATA STORE & MYSQL API CONFIG
 // ============================================================
-const API_BASE = (window.location.port === '5000') ? '' : 'http://127.0.0.1:5000';
+
+const API_BASE =
+    (window.location.hostname === '127.0.0.1' ||
+     window.location.hostname === 'localhost')
+        ? window.location.origin
+        : 'https://ajo-logistics-backend.onrender.com';
 
 const VEHICLES = [
   { id: 'TN 66 AK 6635', cls: 'v1', icon: '🚛' },
@@ -1181,14 +1186,25 @@ let driverFilterFrom = '';
 let driverFilterTo = '';
 
 async function apiRequest(path, options = {}) {
+
+  const token = localStorage.getItem('authToken');
+
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options
+    ...options,
+
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+      ...(options.headers || {})
+    }
   });
+
   const data = await res.json().catch(() => ({}));
+
   if (!res.ok) {
     throw new Error(data.error || `Server error (${res.status})`);
   }
+
   return data;
 }
 
